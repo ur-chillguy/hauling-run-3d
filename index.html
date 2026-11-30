@@ -711,7 +711,26 @@ $("nameInput").value = playerName;
 let DEVICE = load(DEV_KEY, ""); if(!DEVICE){ DEVICE = uid(); save(DEV_KEY, DEVICE); }
 let queue = load(QKEY, []); if(!Array.isArray(queue)) queue = [];
 let flushing = false, syncState = "idle";
+/* ---------- Integrasi Portal EFL: skor masuk papan skor EFL World bila pemain login di portal ---------- */
+const EFL_URL = "https://ppxcfvfdqffbfjqakcqe.supabase.co", EFL_KEY = "sb_publishable_BMOmhMYnjnugjsG4OxouAA_WpjTfrLP";
+async function eflToken(){
+  let s = null; try{ s = JSON.parse(localStorage.getItem("efl-portal-auth") || "null"); }catch(e){}
+  if(!s || !s.access_token) return null;
+  if(s.expires_at && s.expires_at * 1000 < Date.now() + 30000 && s.refresh_token){
+    try{ const r = await fetch(EFL_URL + "/auth/v1/token?grant_type=refresh_token", {method:"POST", headers:{apikey:EFL_KEY, "Content-Type":"application/json"}, body:JSON.stringify({refresh_token:s.refresh_token})});
+      if(!r.ok) return null; const n = await r.json(); localStorage.setItem("efl-portal-auth", JSON.stringify(n)); return n.access_token; }catch(e){ return null; }
+  }
+  return s.access_token;
+}
+async function eflSubmit(score, meter, detik){
+  try{ const t = await eflToken(); if(!t) return;
+    const r = await fetch(EFL_URL + "/rest/v1/rpc/kirim_skor", {method:"POST", headers:{apikey:EFL_KEY, Authorization:"Bearer " + t, "Content-Type":"application/json"},
+      body:JSON.stringify({p_game:"hauling3d", p_skor:score, p_detail:{m:meter, t:detik}})});
+    if(r.ok) toast("Skor tercatat di papan skor EFL World");
+  }catch(e){}
+}
 function record(){
+  if(S && !S.eflSent){ S.eflSent = true; eflSubmit(S.score, Math.floor(S.dist), Math.round(S.t)); }
   if(!S || S.recorded || !playerName) return; S.recorded = true;
   const m = S.score - S.bibit * 10 - S.zb;
   const list = load(BOARD_KEY, []);
